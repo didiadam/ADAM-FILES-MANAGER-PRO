@@ -37,6 +37,27 @@ jobs:
           grep -q "androidx.documentfile:documentfile" "$PROJECT_DIR/app/build.gradle" || \
             sed -i "/^android {/i dependencies { implementation 'androidx.documentfile:documentfile:1.0.1' }" "$PROJECT_DIR/app/build.gradle"
 
+      - name: Align Java and Kotlin JVM targets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          p = Path(os.environ["PROJECT_DIR"]) / "app/build.gradle"
+          s = p.read_text()
+          marker = "android {"
+          block = """android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          """
+          if "sourceCompatibility JavaVersion.VERSION_17" not in s:
+              s = s.replace(marker, block, 1)
+          if "kotlinOptions" not in s:
+              s = s.replace("android {", "android {\n    kotlinOptions { jvmTarget = '17' }", 1)
+          p.write_text(s)
+          PY
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
