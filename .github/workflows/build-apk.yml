@@ -14,7 +14,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Download repository files
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Java 17
@@ -27,14 +27,15 @@ jobs:
         run: |
           mkdir -p project
           unzip -o ADAM_FILES_MANAGER_PRO_ANDROID_PROJECT.zip -d project
-          echo "Project files:"
-          find project -maxdepth 4 -type f | sort
-          test -f project/ADAM_FILES_MANAGER_PRO/settings.gradle
+          PROJECT_DIR="$(find project -mindepth 1 -maxdepth 3 -name settings.gradle -printf '%h\n' | head -n 1)"
+          test -n "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Android project found at: $PROJECT_DIR"
 
-      - name: Add required AndroidX DocumentFile dependency
-        working-directory: project/ADAM_FILES_MANAGER_PRO
+      - name: Add AndroidX DocumentFile dependency
         run: |
-          printf "\ndependencies {\n    implementation 'androidx.documentfile:documentfile:1.0.1'\n}\n" >> app/build.gradle
+          grep -q "androidx.documentfile:documentfile" "$PROJECT_DIR/app/build.gradle" || \
+            sed -i "/^android {/i dependencies { implementation 'androidx.documentfile:documentfile:1.0.1' }" "$PROJECT_DIR/app/build.gradle"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -42,13 +43,13 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build debug APK
-        working-directory: project/ADAM_FILES_MANAGER_PRO
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ADAM-FILES-MANAGER-PRO-APK
-          path: project/ADAM_FILES_MANAGER_PRO/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
